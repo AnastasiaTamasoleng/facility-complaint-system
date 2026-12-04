@@ -48,6 +48,24 @@ function enrichTickets() {
   });
 }
 
+function filterTickets(tickets, query = {}) {
+  const building = String(query.building || "").trim().toLowerCase();
+  const status = String(query.status || "").trim().toLowerCase();
+
+  return tickets.filter((ticket) => {
+    const matchBuilding =
+      !building || String(ticket.location || "").toLowerCase().includes(building);
+    const matchStatus =
+      !status || status === "all" || String(ticket.status || "").toLowerCase() === status;
+    return matchBuilding && matchStatus;
+  });
+}
+
+function isRejectionStatus(status) {
+  const normalized = String(status || "").trim().toLowerCase();
+  return normalized === "closed/rejected" || normalized === "rejected/closed" || normalized === "rejected";
+}
+
 function parseJsonBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -106,6 +124,7 @@ function renderHtmlPage() {
     .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; background: #f9fafb; }
     .card .num { font-size: 24px; font-weight: bold; margin-top: 4px; }
     form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border: 1px solid #e5e7eb; padding: 16px; border-radius: 8px; margin-bottom: 24px; }
+    .filter-bar { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; border: 1px solid #e5e7eb; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; background: #f9fafb; }
     label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; }
     input, select, textarea, button { width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
     .full { grid-column: 1 / -1; }
@@ -158,6 +177,25 @@ function renderHtmlPage() {
   </form>
 
   <h2>Tickets & Latest Progress Notes</h2>
+  <div class="filter-bar">
+    <div>
+      <label for="filterBuilding">Filter by Building</label>
+      <input id="filterBuilding" name="filterBuilding" placeholder="e.g., Building A" />
+    </div>
+    <div>
+      <label for="filterStatus">Filter by Status</label>
+      <select id="filterStatus" name="filterStatus">
+        <option value="">All Statuses</option>
+        <option value="Open">Open</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Resolved">Resolved</option>
+        <option value="Closed/Rejected">Closed/Rejected</option>
+      </select>
+    </div>
+    <div>
+      <button type="button" id="resetFilterBtn">Reset</button>
+    </div>
+  </div>
   <table>
     <thead>
       <tr>
@@ -192,6 +230,46 @@ function renderHtmlPage() {
         alert(err.error || "Failed to submit complaint");
       }
     });
+
+    const buildingInput = document.getElementById("filterBuilding");
+    const statusSelect = document.getElementById("filterStatus");
+    const resetBtn = document.getElementById("resetFilterBtn");
+    const tbody = document.querySelector("tbody");
+
+    async function applyFilters() {
+      const params = new URLSearchParams();
+      if (buildingInput.value.trim()) params.set("building", buildingInput.value.trim());
+      if (statusSelect.value) params.set("status", statusSelect.value);
+
+      const queryString = params.toString();
+      const res = await fetch("/api/tickets" + (queryString ? "?" + queryString : ""));
+      if (!res.ok) return;
+      const result = await res.json();
+
+      tbody.innerHTML = (result.data || [])
+        .map((t) => {
+          const latestNote = t.logs && t.logs.length > 0 ? t.logs[t.logs.length - 1].note : "-";
+          return \`
+            <tr>
+              <td><strong>\${t.ticket_code}</strong><br><small>\${t.title}</small></td>
+              <td>\${t.location}<br><small>Category: \${t.category_name}</small></td>
+              <td><strong>\${t.priority}</strong></td>
+              <td><strong>\${t.status}</strong></td>
+              <td>\${t.assigned_to_name}</td>
+              <td><small>\${latestNote}</small></td>
+            </tr>
+          \`;
+        })
+        .join("");
+    }
+
+    buildingInput.addEventListener("input", applyFilters);
+    statusSelect.addEventListener("change", applyFilters);
+    resetBtn.addEventListener("click", () => {
+      buildingInput.value = "";
+      statusSelect.value = "";
+      applyFilters();
+    });
   </script>
 </body>
 </html>`;
@@ -211,11 +289,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/tickets") {
+    const filteredData = filterTickets(enrichTickets(), {
+      building: url.searchParams.get("building"),
+      status: url.searchParams.get("status")
+    });
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(
       JSON.stringify({
         summary: getSummary(),
-        data: enrichTickets()
+        data: filteredData
       })
     );
   }
@@ -281,6 +363,14 @@ const server = http.createServer(async (req, res) => {
       const oldStatus = ticket.status;
       const validPriorities = ["Low", "Medium", "High"];
       const validStatuses = ["Open", "In Progress", "Resolved", "Closed/Rejected"];
+      const rejectionNote = String(body.note || "").trim();
+
+      if (body.status && isRejectionStatus(body.status) && !rejectionNote) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        return res.end(
+          JSON.stringify({ error: "Rejection note is required when rejecting or closing a ticket" })
+        );
+      }
 
       if (body.priority && validPriorities.includes(body.priority)) {
         ticket.priority = body.priority;
@@ -303,7 +393,7 @@ const server = http.createServer(async (req, res) => {
         action_type: "UPDATED",
         old_status: oldStatus,
         new_status: ticket.status,
-        note: body.note || "Ticket updated.",
+        note: rejectionNote || "Ticket updated.",
         created_at: ticket.updated_at
       });
 
