@@ -17,3 +17,12 @@ Initial prototype repository for **CampusOps** (Case 4), designed for the Campus
 2. Start the server:
    ```bash
    npm start
+
+## Sprint 2 Updates
+- **Building & Status Filtering:** `GET /api/tickets` supports optional `building` and `status` query parameters, paired with filter controls on the web UI.
+- **Mandatory Rejection Note:** `PATCH /api/tickets/:id` requires a non-empty `note` when transitioning a ticket to `Closed/Rejected` (returns `400` if missing).
+
+## Git & GitHub Workflow
+- `main`: Production/release baseline branch.
+- `develop`: Active integration branch for sprint increments.
+- `feat/*`: Feature branches merged into `develop` via Pull Requests (e.g., PR `#5` for `feat/building-status-filter`).
