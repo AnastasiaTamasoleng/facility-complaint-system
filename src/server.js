@@ -61,6 +61,11 @@ function filterTickets(tickets, query = {}) {
   });
 }
 
+function isRejectionStatus(status) {
+  const normalized = String(status || "").trim().toLowerCase();
+  return normalized === "closed/rejected" || normalized === "rejected/closed" || normalized === "rejected";
+}
+
 function parseJsonBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -358,6 +363,14 @@ const server = http.createServer(async (req, res) => {
       const oldStatus = ticket.status;
       const validPriorities = ["Low", "Medium", "High"];
       const validStatuses = ["Open", "In Progress", "Resolved", "Closed/Rejected"];
+      const rejectionNote = String(body.note || "").trim();
+
+      if (body.status && isRejectionStatus(body.status) && !rejectionNote) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        return res.end(
+          JSON.stringify({ error: "Rejection note is required when rejecting or closing a ticket" })
+        );
+      }
 
       if (body.priority && validPriorities.includes(body.priority)) {
         ticket.priority = body.priority;
@@ -380,7 +393,7 @@ const server = http.createServer(async (req, res) => {
         action_type: "UPDATED",
         old_status: oldStatus,
         new_status: ticket.status,
-        note: body.note || "Ticket updated.",
+        note: rejectionNote || "Ticket updated.",
         created_at: ticket.updated_at
       });
 
