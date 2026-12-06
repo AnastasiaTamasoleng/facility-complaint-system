@@ -1,4 +1,4 @@
-name: CI — Initial Build & Lint Check
+name: CI — PHP Build & Lint Check
 
 on:
   push:
@@ -18,25 +18,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
         with:
-          node-version: "20"
+          php-version: "8.2"
 
-      - name: Validate package.json & JS syntax check
+      - name: Validate SQL & PHP syntax check
         run: |
-          node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8')); console.log('package.json is valid');"
-          find . -maxdepth 4 -type f -name "*.js" -not -path "./node_modules/*" -exec node --check {} +
+          test -f database/schema.sql && echo "schema.sql found"
+          find . -maxdepth 4 -type f -name "*.php" -print0 | xargs -0 -n1 php -l
 
-      - name: Smoke check prototype server
+      - name: Smoke check PHP built-in server
         run: |
-          if [ -f "src/server.js" ]; then
-            PORT=3000 node src/server.js &
+          if [ -d "public" ]; then
+            php -S 127.0.0.1:8000 -t public > /dev/null 2>&1 &
             SERVER_PID=$!
             sleep 2
             kill -0 $SERVER_PID
             kill $SERVER_PID
-            echo "Prototype server started cleanly."
+            echo "CampusOps PHP server started cleanly."
           else
-            echo "No src/server.js found yet; syntax check passed."
+            echo "Public directory not found."
+            exit 1
           fi
