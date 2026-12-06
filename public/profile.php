@@ -211,7 +211,7 @@ render_header('My Profile', null, false);
   <form method="POST" action="" enctype="multipart/form-data">
     <div class="profile-avatar-section">
       <div class="profile-avatar-circle" id="avatarCircleBtn" title="Click to change profile photo">
-        <?php if ($avatarPath !== '' && is_file(__DIR__ . '/' . $avatarPath)): ?>
+                <?php if ($avatarPath !== ''): ?>
           <img id="avatarPreviewImg" src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="Profile Photo">
         <?php else: ?>
           <span id="avatarInitials"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
