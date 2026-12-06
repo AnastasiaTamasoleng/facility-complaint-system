@@ -67,18 +67,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Only JPG, PNG, WEBP, or GIF images are allowed.';
             } else {
                 $uploadDir = __DIR__ . '/uploads/avatars';
-                if (!is_dir($uploadDir)) {
+                                if (!getenv('VERCEL') && !is_dir($uploadDir)) {dir($uploadDir)) {
                     mkdir($uploadDir, 0775, true);
                 }
 
                 $ext = $allowedMimes[$mime];
                 $fileName = 'avatar_' . (int) $user['id'] . '_' . time() . '_' . random_int(1000, 9999) . '.' . $ext;
-                $targetFullPath = $uploadDir . '/' . $fileName;
+                                $newAvatarRelPath = store_file($fileTmp, 'uploads/avatars/' . $fileName);
 
-                if (!move_uploaded_file($fileTmp, $targetFullPath)) {
+                if ($newAvatarRelPath === null) {
                     $errors[] = 'Could not save uploaded photo to server.';
-                } else {
-                    $newAvatarRelPath = 'uploads/avatars/' . $fileName;
                 }
             }
         }
