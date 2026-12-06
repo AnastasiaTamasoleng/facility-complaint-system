@@ -78,8 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $origName = (string) ($_FILES['photos']['name'][$i] ?? 'photo');
             $size = (int) ($_FILES['photos']['size'][$i] ?? 0);
 
-            if ($size > 8 * 1024 * 1024) {
-                $errors[] = 'Each photo must be 8 MB or smaller (' . $origName . ').';
+                        if ($size > 1 * 1024 * 1024) {
+                $errors[] = 'Each photo must be 1 MB or smaller (' . $origName . ').';
                 continue;
             }
 
@@ -119,8 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($vErr !== UPLOAD_ERR_OK) {
             $errors[] = 'Video upload failed (file may exceed server upload limit).';
-        } elseif ($vSize > 25 * 1024 * 1024) {
-            $errors[] = 'Video must be 25 MB or smaller.';
+        } elseif ($vSize > 1 * 1024 * 1024) {
+            $errors[] = 'Video must be 1 MB or smaller.';
         } else {
             $finfo = new finfo(FILEINFO_MIME_TYPE);
             $vMime = $finfo->file($vTmp);
@@ -138,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         $uploadDir = __DIR__ . '/uploads/tickets';
-        if (!is_dir($uploadDir)) {
+                if (!getenv('VERCEL') && !is_dir($uploadDir)) {
             mkdir($uploadDir, 0775, true);
         }
 
@@ -170,12 +170,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             foreach ($validPhotos as $idx => $p) {
                 $fileName = 'tck_' . $newId . '_photo_' . ($idx + 1) . '_' . time() . '_' . random_int(100, 999) . '.' . $p['ext'];
-                $targetFull = $uploadDir . '/' . $fileName;
-                if (!move_uploaded_file($p['tmp_name'], $targetFull)) {
+                                $relPath = store_file($p['tmp_name'], 'uploads/tickets/' . $fileName);
+                if ($relPath === null) {
                     throw new RuntimeException('Failed to save uploaded photo.');
                 }
-                $relPath = 'uploads/tickets/' . $fileName;
-                $savedFiles[] = $targetFull;
+                $savedFiles[] = __DIR__ . '/' . $relPath;
 
                 $attStmt->execute([
                     'ticket_id'     => $newId,
@@ -187,12 +186,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($validVideo !== null) {
                 $vFileName = 'tck_' . $newId . '_video_' . time() . '_' . random_int(100, 999) . '.' . $validVideo['ext'];
-                $vTargetFull = $uploadDir . '/' . $vFileName;
-                if (!move_uploaded_file($validVideo['tmp_name'], $vTargetFull)) {
+                                $vRelPath = store_file($validVideo['tmp_name'], 'uploads/tickets/' . $vFileName);
+                if ($vRelPath === null) {
                     throw new RuntimeException('Failed to save uploaded video.');
                 }
-                $vRelPath = 'uploads/tickets/' . $vFileName;
-                $savedFiles[] = $vTargetFull;
+                $savedFiles[] = __DIR__ . '/' . $vRelPath;
 
                 $attStmt->execute([
                     'ticket_id'     => $newId,
