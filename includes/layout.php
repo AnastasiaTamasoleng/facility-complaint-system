@@ -486,8 +486,8 @@ function render_header(string $title, ?array $user = null, bool $showNav = true,
     <div class="sidebar-footer">
       <div class="user-chip">
         <div class="user-avatar">
-          <?php if (!empty($user['avatar_path']) && is_file(__DIR__ . '/../public/' . $user['avatar_path'])): ?>
-            <img src="<?= htmlspecialchars($baseUrl . '/' . $user['avatar_path'], ENT_QUOTES, 'UTF-8') ?>" alt="Avatar">
+                    <?php if (!empty($user['avatar_path'])): ?>
+            <img src="<?= htmlspecialchars(str_starts_with($user['avatar_path'], 'http') ? $user['avatar_path'] : $baseUrl . '/' . $user['avatar_path'], ENT_QUOTES, 'UTF-8') ?>" alt="Avatar">
           <?php else: ?>
             <?= htmlspecialchars($initials !== '' ? $initials : 'U', ENT_QUOTES, 'UTF-8') ?>
           <?php endif; ?>
