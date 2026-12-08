@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'Only JPG, PNG, WEBP, or GIF images are allowed.';
             } else {
                 $uploadDir = __DIR__ . '/uploads/avatars';
-                                if (!getenv('VERCEL') && !is_dir($uploadDir)) {dir($uploadDir)) {
+                                if (!getenv('VERCEL') && !is_dir($uploadDir)) {
                     mkdir($uploadDir, 0775, true);
                 }
 
