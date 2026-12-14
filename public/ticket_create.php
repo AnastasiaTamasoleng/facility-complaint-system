@@ -75,8 +75,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $origName = (string) ($_FILES['photos']['name'][$i] ?? 'photo');
             $size = (int) ($_FILES['photos']['size'][$i] ?? 0);
 
-            if ($size > 8 * 1024 * 1024) {
-                $errors[] = 'Each photo must be 8 MB or smaller (' . $origName . ').';
+            if ($size > photo_limit_bytes()) {
+                $errors[] = 'Each photo must be ' . upload_limit_label(photo_limit_bytes()) . ' or smaller (' . $origName . ').';
                 continue;
             }
 
@@ -119,8 +119,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'The video is larger than the server upload limit (' . ini_get('upload_max_filesize') . ').';
         } elseif ($vErr !== UPLOAD_ERR_OK) {
             $errors[] = 'Video upload failed. Please try again.';
-        } elseif ($vSize > 25 * 1024 * 1024) {
-            $errors[] = 'Video must be 25 MB or smaller.';
+        } elseif ($vSize > video_limit_bytes()) {
+            $errors[] = 'Video must be ' . upload_limit_label(video_limit_bytes()) . ' or smaller.';
         } else {
             $finfo = new finfo(FILEINFO_MIME_TYPE);
             $vMime = $finfo->file($vTmp);
@@ -139,10 +139,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         $uploadDir = __DIR__ . '/uploads/tickets';
-        if (!is_dir($uploadDir) && !@mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+        if (!cloud_storage_enabled() && !is_dir($uploadDir) && !@mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
             error_log('[CampusOps] Cannot create upload directory: ' . $uploadDir);
         }
-        if (!is_dir($uploadDir) || !is_writable($uploadDir)) {
+        if (!cloud_storage_enabled() && (!is_dir($uploadDir) || !is_writable($uploadDir))) {
             error_log('[CampusOps] Upload directory is not writable: ' . $uploadDir);
             $errors[] = 'The server cannot store uploaded files right now. Please contact the administrator.';
         }
@@ -194,12 +194,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             foreach ($validPhotos as $idx => $p) {
                 $fileName = 'tck_' . $newId . '_photo_' . ($idx + 1) . '_' . time() . '_' . random_int(100, 999) . '.' . $p['ext'];
-                $targetFull = $uploadDir . '/' . $fileName;
-                if (!move_uploaded_file($p['tmp_name'], $targetFull)) {
+                $relPath = store_upload($p['tmp_name'], 'tickets', $fileName);
+                if ($relPath === null) {
                     throw new RuntimeException('Failed to save uploaded photo.');
                 }
-                $relPath = 'uploads/tickets/' . $fileName;
-                $savedFiles[] = $targetFull;
+                $savedFiles[] = __DIR__ . '/' . $relPath;
 
                 $attStmt->execute([
                     'ticket_id'     => $newId,
@@ -212,12 +211,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($validVideo !== null) {
                 $vFileName = 'tck_' . $newId . '_video_' . time() . '_' . random_int(100, 999) . '.' . $validVideo['ext'];
-                $vTargetFull = $uploadDir . '/' . $vFileName;
-                if (!move_uploaded_file($validVideo['tmp_name'], $vTargetFull)) {
+                $vRelPath = store_upload($validVideo['tmp_name'], 'tickets', $vFileName);
+                if ($vRelPath === null) {
                     throw new RuntimeException('Failed to save uploaded video.');
                 }
-                $vRelPath = 'uploads/tickets/' . $vFileName;
-                $savedFiles[] = $vTargetFull;
+                $savedFiles[] = __DIR__ . '/' . $vRelPath;
 
                 $attStmt->execute([
                     'ticket_id'     => $newId,

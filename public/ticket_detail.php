@@ -208,10 +208,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $uploadDir = __DIR__ . '/uploads/tickets';
         if (empty($errors) && !empty($newRepairPhotos)) {
-            if (!is_dir($uploadDir)) {
+            if (!cloud_storage_enabled() && !is_dir($uploadDir)) {
                 @mkdir($uploadDir, 0775, true);
             }
-            if (!is_dir($uploadDir) || !is_writable($uploadDir)) {
+            if (!cloud_storage_enabled() && (!is_dir($uploadDir) || !is_writable($uploadDir))) {
                 error_log('[CampusOps] Upload directory is not writable: ' . $uploadDir);
                 $errors[] = 'The server cannot store uploaded files right now. Please contact the administrator.';
             }
@@ -229,13 +229,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($newRepairPhotos as $idx => $ph) {
                     $fileName = 'tck_' . $ticketId . '_repair_' . ($existingRepair + $idx + 1) . '_' . time()
                         . '_' . random_int(100, 999) . '.' . $ph['ext'];
-                    if (!move_uploaded_file($ph['tmp_name'], $uploadDir . '/' . $fileName)) {
+                    $storedPath = store_upload($ph['tmp_name'], 'tickets', $fileName);
+                    if ($storedPath === null) {
                         throw new RuntimeException('Failed to save repair photo.');
                     }
-                    $savedFiles[] = $uploadDir . '/' . $fileName;
+                    $savedFiles[] = __DIR__ . '/' . $storedPath;
                     $attStmt->execute([
                         'ticket_id'     => $ticketId,
-                        'file_path'     => 'uploads/tickets/' . $fileName,
+                        'file_path'     => $storedPath,
                         'original_name' => $ph['orig_name'],
                         'file_size'     => (int) $ph['size'],
                     ]);
@@ -687,7 +688,7 @@ render_header('Report ' . $ticket['ticket_code'], $user, true, $activeTab);
           <input type="file" id="repair_photos" name="repair_photos[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-max="<?= (int) $repairLeft ?>">
         <?php endif; ?>
         <div style="font-size: 11.5px; color: #5b6d80; margin-top: 4px;">
-          <?= count($repairAttachments) ?> of <?= MAX_REPAIR_PHOTOS ?> uploaded. JPG, PNG, WEBP or GIF, max 8 MB each.
+          <?= count($repairAttachments) ?> of <?= MAX_REPAIR_PHOTOS ?> uploaded. JPG, PNG, WEBP or GIF, max <?= htmlspecialchars(upload_limit_label(photo_limit_bytes()), ENT_QUOTES, 'UTF-8') ?> each.
           At least 1 photo is required before marking the task <strong>Resolved</strong>.
         </div>
       </div>

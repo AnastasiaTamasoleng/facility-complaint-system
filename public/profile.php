@@ -77,8 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['change_password'])) 
             $errors[] = 'Profile photo is larger than the server upload limit (' . ini_get('upload_max_filesize') . ').';
         } elseif ($fileErr !== UPLOAD_ERR_OK) {
             $errors[] = 'Failed to upload profile photo. Please try again.';
-        } elseif ($fileSize > 5 * 1024 * 1024) {
-            $errors[] = 'Profile photo must be 5 MB or smaller.';
+        } elseif ($fileSize > avatar_limit_bytes()) {
+            $errors[] = 'Profile photo must be ' . upload_limit_label(avatar_limit_bytes()) . ' or smaller.';
         } else {
             $finfo = new finfo(FILEINFO_MIME_TYPE);
             $mime = $finfo->file($fileTmp);
@@ -94,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['change_password'])) 
                 $errors[] = 'Only JPG, PNG, WEBP, or GIF images are allowed.';
             } else {
                 $uploadDir = __DIR__ . '/uploads/avatars';
-                if (!is_dir($uploadDir)) {
+                if (!cloud_storage_enabled() && !is_dir($uploadDir)) {
                     @mkdir($uploadDir, 0775, true);
                 }
 
@@ -102,11 +102,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['change_password'])) 
                 $fileName = 'avatar_' . (int) $user['id'] . '_' . time() . '_' . random_int(1000, 9999) . '.' . $ext;
                 $targetFullPath = $uploadDir . '/' . $fileName;
 
-                if (!is_dir($uploadDir) || !is_writable($uploadDir) || !move_uploaded_file($fileTmp, $targetFullPath)) {
+                $storedAvatar = store_upload($fileTmp, 'avatars', $fileName);
+
+                if ($storedAvatar === null) {
                     error_log('[CampusOps] Avatar upload failed, check permissions of ' . $uploadDir);
                     $errors[] = 'Could not save uploaded photo to server.';
                 } else {
-                    $newAvatarRelPath = 'uploads/avatars/' . $fileName;
+                    $newAvatarRelPath = $storedAvatar;
                 }
             }
         }
@@ -252,7 +254,7 @@ render_header('My Profile', null, false);
     <?= csrf_field() ?>
     <div class="profile-avatar-section">
       <div class="profile-avatar-circle" id="avatarCircleBtn" title="Click to change profile photo">
-        <?php if ($avatarPath !== '' && is_file(__DIR__ . '/' . $avatarPath)): ?>
+        <?php if ($avatarPath !== '' && (str_starts_with($avatarPath, 'http') || is_file(__DIR__ . '/' . $avatarPath))): ?>
           <img id="avatarPreviewImg" src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="Profile Photo">
         <?php else: ?>
           <span id="avatarInitials"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
