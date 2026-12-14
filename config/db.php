@@ -35,6 +35,10 @@ $options = [
     PDO::ATTR_EMULATE_PREPARES => false,
 ];
 
+if (getenv('VERCEL')) {
+    $options[PDO::MYSQL_ATTR_SSL_CA] = __DIR__ . '/ca.pem';
+}
+
 try {
     $pdo = new PDO($dsn, (string) $dbUser, (string) $dbPass, $options);
 } catch (PDOException $e) {
