@@ -28,10 +28,14 @@ try {
         env('DB_PORT', '3306'),
         env('DB_DATABASE', env('DB_NAME', 'campusops_db'))
     );
-    $pdo = new PDO($dsn, (string) env('DB_USERNAME', env('DB_USER', 'root')), (string) env('DB_PASSWORD', env('DB_PASS', '')), [
+        $opts = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_TIMEOUT => 3,
-    ]);
+    ];
+    if (getenv('VERCEL')) {
+        $opts[PDO::MYSQL_ATTR_SSL_CA] = __DIR__ . '/../config/ca.pem';
+    }
+    $pdo = new PDO($dsn, (string) env('DB_USERNAME', env('DB_USER', 'root')), (string) env('DB_PASSWORD', env('DB_PASS', '')), $opts);
     // The tickets table must be reachable, not only the server.
     $pdo->query('SELECT 1 FROM tickets LIMIT 1');
 } catch (Throwable $e) {
