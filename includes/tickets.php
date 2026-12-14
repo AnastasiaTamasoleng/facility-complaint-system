@@ -197,8 +197,8 @@ function validate_photo_uploads(string $field): array
         }
         $tmp = (string) ($_FILES[$field]['tmp_name'][$i] ?? '');
         $size = (int) ($_FILES[$field]['size'][$i] ?? 0);
-        if ($size > 8 * 1024 * 1024) {
-            $errors[] = 'Each photo must be 8 MB or smaller (' . $orig . ').';
+        if ($size > photo_limit_bytes()) {
+            $errors[] = 'Each photo must be ' . upload_limit_label(photo_limit_bytes()) . ' or smaller (' . $orig . ').';
             continue;
         }
         $mime = $finfo->file($tmp);
